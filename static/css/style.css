@@ -255,3 +255,10 @@ body,.chat,.bubble,.chip,.composer input{transition:background-color .2s,color .
 
 /* no slide animation on first paint (otherwise the history panel visibly slides shut on phones) */
 .shell.no-anim .sidebar{transition:none}
+
+.acct-menu .acct-admin{display:block;padding:10px 14px;font-size:15px;color:var(--blue);border-top:1px solid var(--border)}
+.acct-menu .acct-admin:hover{background:var(--grey);color:var(--amber)}
+.auth-link{display:inline-block;margin:-4px 0 10px;font-size:14px}
+.rec-form .primary{margin-top:4px}
+.rec-back{margin:16px 0 0;text-align:center;font-size:14px}
+.modal-card .auth-err.ok{color:var(--blue)}

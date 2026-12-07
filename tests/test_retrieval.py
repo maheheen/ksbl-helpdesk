@@ -3,9 +3,9 @@ import json
 
 import pytest
 
-from app.chunking import split_text
-from app.config import ROOT
-from app.retriever import BM25, Retriever, expand, stem, tok
+from app.rag.chunking import split_text
+from app.core.config import ROOT
+from app.rag.retriever import BM25, Retriever, expand, stem, tok
 
 
 def urls(results, n=3):

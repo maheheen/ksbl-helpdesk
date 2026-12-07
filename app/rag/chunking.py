@@ -3,7 +3,7 @@ import json
 import re
 from pathlib import Path
 
-from .config import CHUNK_CHARS, CHUNK_OVERLAP, DATA
+from ..core.config import CHUNK_CHARS, CHUNK_OVERLAP, DATA
 
 # Pages that duplicate others or add noise.
 DROP_URLS = ("/executive-education-services-customized-programs/", "/open-enrollment/",

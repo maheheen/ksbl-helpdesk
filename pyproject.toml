@@ -1,0 +1,12 @@
+[project]
+name = "ksbl-helpdesk"
+version = "1.0.0"
+description = "RAG helpdesk chatbot for the Karachi School of Business & Leadership (CS4106 course project)"
+readme = "README.md"
+requires-python = ">=3.11"
+# Exact pinned versions live in requirements.txt (app) and requirements-dev.txt (tests).
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"

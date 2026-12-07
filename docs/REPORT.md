@@ -70,7 +70,7 @@ A question counts as a hit if one of the top-k passages contains the gold answer
 The grader checks that the verified answer text appears in the reply after normalising formatting (unicode spaces and hyphens, "100 %" vs "100%", "February" vs "Feb", "ten" vs "10"); gold answers may list equivalent wordings.
 
 ### 3.4 Automated tests
-`pytest` runs **77 tests** offline (the LLM is replaced by a fake): retrieval behaviour and a retrieval-quality guard on the evaluation set, follow-up detection and the two regressions above, citation clean-up, the model fallback chain, time budget and cooldown, every API endpoint, input validation, rate limits, feedback, security headers, sign-up/sign-in/logout, password hashing, saved history and isolation between users. GitHub Actions runs them on every push.
+`pytest` runs **146 tests** offline (the LLM is replaced by a fake): retrieval behaviour and a retrieval-quality guard on the evaluation set, follow-up detection and the two regressions above, citation clean-up (including a source for answers a backup model forgot to cite), the model fallback chain, time budget and cooldown, every API endpoint, input validation, rate limits, feedback, security headers, sign-up/sign-in/logout, password hashing, saved history and isolation between users, and every role rule of the admin dashboard (45 tests: who may see and change what, dashboard invisible to non-admins, owner protection, session invalidation, CSRF, caching, password change), and every password-recovery path (21 tests: single use, expiry, no account enumeration, inbox-flood limit, staff never by email, recovery codes). GitHub Actions runs them on every push.
 
 ### 3.5 Manual UI testing
 Tested in a browser: guest flow, suggested questions, follow-up questions, citation links and source list, feedback buttons, HTML/script typed into the chat (shown as text, not executed), phone-size layout (a bug where the history panel slid over the page on load was found and fixed), no console errors under the Content-Security-Policy.
@@ -85,11 +85,17 @@ Tested in a browser: guest flow, suggested questions, follow-up questions, citat
 | Data leakage / PII | Only public data indexed; no student records; questions logged without user identity |
 | XSS / clickjacking | All model output is HTML-escaped before light formatting; Content-Security-Policy, X-Frame-Options and nosniff headers |
 | Secrets / sessions | API keys only in `.env` (git-ignored); PBKDF2 password hashes; HttpOnly session cookie (Secure on HTTPS), only its hash stored |
+| Unauthorised admin access | Roles checked on the server for every request (guest < student < admin < owner); the dashboard page and its files return 404 to everyone except signed-in staff, read from the database, never from the cookie; owners only from server configuration (`ADMIN_EMAILS`), owner emails cannot be registered on the website; only owners grant admin rights; nobody can change their own or an owner's account; demotion or disabling signs the user out at once |
+| Account takeover / misuse | 12-hour admin sessions, 12-character staff passwords, password change requires the current password and signs out other devices, disabled accounts cannot sign in, audit log of every role and account change |
+| Cross-site request forgery | SameSite=Lax cookie plus a server-side Origin check on every state-changing request |
+| Stored XSS in the admin dashboard | Logged questions are untrusted: the dashboard builds every cell with `textContent`, never `innerHTML` (tested with an `<img onerror>` payload) |
+| Password recovery abuse | Students: one-time email link (30 min, single use, older links cancelled, one email per address per 5 min, same reply whether or not the account exists, link built from `PUBLIC_URL` only (no Host-header poisoning) with the token after `#` so it never reaches server logs). Admins and owners are never reset by email (a hacked inbox must not give staff access): admins get a 60-minute one-time link from an owner; owners use one-time recovery codes (8 × ~79-bit, stored as SHA-256, creating them requires the password again) or a script run on the server. Every reset ends all sessions and staff resets are audited |
+| Information disclosure | Public `/api/health` shows no model names, errors or usage; usage statistics are admin-only; API responses `Cache-Control: no-store`; `/docs` off by default; the admin view of the question log is anonymous and never shows saved conversations |
 | API dependency | Health-monitored chain of 6 Gemini models + Groq backup provider; 30 s answer budget; keyword-search mode if every provider is down |
 
 ## 5. Cost and operations
 Hosted API only (no GPU). Free Gemini tier covers a demo; one-off embedding of ~650 chunks is a few hundred thousand tokens.
-At production scale cost is dominated by answer generation (~2–3k input tokens per question). Monitor via `/api/stats` (questions, latency, 👍/👎, flagged).
+At production scale cost is dominated by answer generation (~2–3k input tokens per question). Monitored in the admin dashboard (`/admin`): questions, latency, 👍/👎, flagged and unanswered questions, which models are answering.
 
 ## 6. Limitations and future work
 - Knowledge is a snapshot (crawled Dec 2026); schedule a periodic re-crawl.

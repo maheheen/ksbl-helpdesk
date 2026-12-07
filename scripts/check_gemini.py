@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from app.config import ROOT, GEMINI_API_KEY, GEMINI_MODEL, FALLBACK_MODELS
+from app.core.config import ROOT, GEMINI_API_KEY, GEMINI_MODEL, FALLBACK_MODELS
 
 print("Project folder :", ROOT)
 env = ROOT / ".env"
@@ -42,7 +42,7 @@ for model in dict.fromkeys([GEMINI_MODEL, *FALLBACK_MODELS]):
     except Exception as e:
         print(f"generate  {model:24s} FAILED: {str(e)[:260]}\n   -> {hint(e)}")
 try:
-    from app.embeddings import embed
+    from app.rag.embeddings import embed
     v = embed(["test"], batch=1, pause=0, retries=1)
     print("embedding gemini-embedding-001 OK", v.shape)
 except Exception as e:

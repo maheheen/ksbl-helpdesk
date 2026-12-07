@@ -48,7 +48,7 @@ Everything comes from **KSBL's public website (ksbl.edu.pk)**. Nothing private, 
 
 Four more brochures (BS Accounting & Finance, BS Computer Science, BS Management & Entrepreneurship, MBA)
 were downloaded but are **images only** (no text layer), so they are not used; the same programs are covered by their
-web pages. Adding OCR would let them be read (see REPORT.md, future work).
+web pages. Adding OCR would let them be read (see [REPORT.md](REPORT.md), future work).
 
 The raw text lives in `data/pages/` (web pages) and `data/pdf_text/` (PDFs).
 While crawling we found **spam text injected into the live KSBL website** (fake watch/vape adverts); the crawler
@@ -58,14 +58,14 @@ filters it out so it never reaches the bot.
 
 ## Part 2 — Preparing the documents (done once, `scripts/ingest.py`)
 
-### Step 1: Cut the documents into small pieces ("chunks") — `app/chunking.py`
+### Step 1: Cut the documents into small pieces ("chunks") — `app/rag/chunking.py`
 An AI cannot read 100 documents for every question, and one 60-page handbook is too big to be useful as a single
 result. So every document is cut into pieces of about **900 characters** (roughly one or two paragraphs). Each piece
 overlaps the previous one by 150 characters so a sentence cut at the edge is not lost. Every chunk remembers its
 page title, its topic and its web address (for the citation link).
-Result: **650 chunks** from **99 documents**. We tested other sizes (300 to 2400 characters, see REPORT.md); 900 was the best balance.
+Result: **650 chunks** from **99 documents**. We tested other sizes (300 to 2400 characters, see [REPORT.md](REPORT.md)); 900 was the best balance.
 
-### Step 2: Turn every chunk into numbers ("embeddings") — `app/embeddings.py`
+### Step 2: Turn every chunk into numbers ("embeddings") — `app/rag/embeddings.py`
 Google's **gemini-embedding-2** model converts each chunk into a list of 768 numbers that represents its *meaning*.
 Texts with similar meaning get similar numbers, so "tuition cost" and "per credit hour fee" end up close together
 even though they share no words. These numbers are saved in `data/index/embeddings.npy` (a simple NumPy matrix — with
@@ -73,9 +73,9 @@ even though they share no words. These numbers are saved in `data/index/embeddin
 
 ---
 
-## Part 3 — Answering a question (every time a student asks), `app/main.py`
+## Part 3 — Answering a question (every time a student asks), `app/rag/pipeline.py`
 
-### Step 1: Search — find the right passages (`app/retriever.py`)
+### Step 1: Search — find the right passages (`app/rag/retriever.py`)
 We use **four techniques together**, because each one catches what the others miss:
 
 1. **Keyword search (BM25)** — the classic search-engine method: chunks that contain the question's words, especially
@@ -97,7 +97,7 @@ Two special cases:
   question's own results always come first (so "Who designed the campus?" after a scholarship question is not
   confused with scholarships).
 
-### Step 2: Answer — ask the AI (`app/llm.py`)
+### Step 2: Answer — ask the AI (`app/rag/prompts.py` and `app/rag/llm.py`)
 The 8 numbered passages, today's date, the last few chat messages and the question are sent to the AI together with
 strict rules (the "system prompt"), for example:
 - answer **only** from the passages; never invent fees, dates or names;
@@ -132,12 +132,34 @@ than 30 seconds of trying.
 - **Frontend** (`static/`): plain HTML, CSS and JavaScript in KSBL's colours, fonts and logo. Topic tabs with suggested
   questions, chat bubbles, citation links, feedback buttons, history sidebar, light/dark theme, works on phones.
   All text is escaped before display, so a question like `<script>…` is shown as text, never run.
-- **Backend** (`app/main.py`): a **FastAPI** web server with these endpoints:
-  `POST /api/chat` (ask), `POST /api/feedback` (👍/👎), `GET /api/health` (is everything working, which models are up),
-  `GET /api/stats` (number of questions, average speed, feedback), and the account endpoints below.
-- **Accounts** (`app/auth.py`): sign up with email and password, or continue as guest. Passwords are never stored —
+- **Backend** (`app/main.py` + the routers in `app/api/`): a **FastAPI** web server with these endpoints:
+  `POST /api/chat` (ask), `POST /api/feedback` (👍/👎), `GET /api/health` (is it up?), the account endpoints
+  and the admin endpoints below.
+- **Accounts** (`app/api/auth.py`): sign up with email and password, or continue as guest. Passwords are never stored —
   only a salted PBKDF2 hash (200,000 rounds). The login cookie is HttpOnly, and only a hash of it is stored.
   Users can only see and delete their own chats.
+- **Roles and the admin dashboard** (`app/api/admin.py`, page `/admin`):
+
+  | Role | Who | Can do |
+  |---|---|---|
+  | Guest | anyone | ask questions (nothing saved) |
+  | Student | signed-in user | + saved chat history |
+  | Admin | helpdesk staff | + dashboard: usage, which AI models work, unanswered questions, 👎 answers, suspicious questions, users, audit log; disable student accounts |
+  | Owner | emails in `ADMIN_EMAILS` (server settings) | + make or remove admins, disable admins |
+
+  The server checks the role on every request, so hiding a button is never the only protection. Owners can only be
+  set in the server settings, never on the website. The dashboard shows the question log without saying who asked.
+  The dashboard page itself is invisible to everyone else: `/admin` answers "Not Found" unless an admin is signed in.
+- **Forgot password** (`app/api/recovery.py`) — three different ways, the higher the role the stricter:
+
+  | Who | How they get back in |
+  |---|---|
+  | Student | "Forgot password?" → a one-time link by email (works once, 30 minutes) |
+  | Admin | never by email. An owner creates a one-time link (60 minutes) in the dashboard and gives it in person |
+  | Owner | one of 8 one-time **recovery codes** saved earlier (like bank backup codes). Lost them too? `scripts/reset_owner_password.py` run on the server itself |
+
+  Why not email for staff? If someone hacked an admin's inbox, an email link would hand them the admin account.
+  Every reset signs the account out on all devices, and the reply never says whether an email has an account.
 
 ## Part 5 — Safety measures
 
@@ -149,14 +171,16 @@ than 30 seconds of trying.
 | Abuse / cost | 500-character limit, 20 questions per minute per visitor, 10 sign-in attempts per 5 minutes |
 | Malicious HTML / scripts | Everything escaped in the browser + Content-Security-Policy and other security headers |
 | Leaked secrets | API keys only in `.env`, which is never committed to GitHub |
+| Someone getting admin powers | Roles checked by the server on every request; only owners (set in server settings) can make admins; every change is audit-logged |
+| A trick link on another site acting as you | Cookie only sent from our own site + the server refuses requests coming from other websites |
 | API outage | Health-checked chain of 9 models from 2 providers, then keyword-search mode |
 
 ## Part 6 — How we know it works (testing)
 
-- **77 automated tests** (`pytest`, in `tests/`) check search quality, follow-ups, citations, the model fallback chain,
-  every API endpoint, sign-up/sign-in/history, privacy between users, rate limits and security headers. They run
+- **146 automated tests** (`pytest`, in `tests/`) check search quality, follow-ups, citations, the model fallback chain,
+  every API endpoint, sign-up/sign-in/history, privacy between users, rate limits, security headers, every admin and role rule, and every password-recovery path. They run
   offline with a fake AI, and automatically on GitHub for every push.
-- **Evaluation** (`scripts/evaluate.py`, results in `REPORT.md`): 38 factual questions with known answers plus off-topic
+- **Evaluation** (`scripts/evaluate.py`, results in [REPORT.md](REPORT.md)): 38 factual questions with known answers plus off-topic
   and prompt-injection tests. Search finds the right passage in the top 3 for 97% of questions, and the AI answers
   essentially all of them correctly; off-topic and injection tests are all refused.
 

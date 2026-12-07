@@ -8,7 +8,7 @@
 <link rel="icon" type="image/x-icon" href="/static/img/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
 <script src="/static/js/theme.js"></script>
-<link rel="stylesheet" href="/static/css/style.css?v=12">
+<link rel="stylesheet" href="/static/css/style.css?v=14">
 </head>
 <body>
 
@@ -18,10 +18,10 @@
       <img src="/static/img/ksbl-menu-logo.png" alt="Karachi School of Business &amp; Leadership">
     </a>
     <nav class="top-nav" aria-label="KSBL main menu">
+      <a href="/" class="active" aria-current="page">Helpdesk</a>
       <a href="https://www.ksbl.edu.pk/mba/" target="_blank" rel="noopener">Programs</a>
-      <a href="https://www.ksbl.edu.pk/mba/admissions/" target="_blank" rel="noopener" class="active">Admissions</a>
+      <a href="https://www.ksbl.edu.pk/mba/admissions/" target="_blank" rel="noopener">Admissions</a>
       <a href="https://www.ksbl.edu.pk/executive-education/" target="_blank" rel="noopener">Executive Education</a>
-      <a href="https://www.ksbl.edu.pk/news/" target="_blank" rel="noopener">News</a>
       <a href="https://www.ksbl.edu.pk/faculty/" target="_blank" rel="noopener">Faculty &amp; Research</a>
       <a href="https://www.ksbl.edu.pk/life-at-ksbl/" target="_blank" rel="noopener">Life at KSBL</a>
       <a href="http://ksbl.edu.pk/applynow" target="_blank" rel="noopener" class="cta">Spring 2027 Admissions</a>
@@ -139,6 +139,7 @@
   <div class="modal-card">
     <button type="button" class="modal-x" id="authClose" aria-label="Close">&times;</button>
     <h2 id="authTitle">Welcome to the KSBL Helpdesk</h2>
+    <div id="signinPane">
     <p class="modal-sub">Sign in to save your chats, or continue as a guest.</p>
     <div class="auth-tabs">
       <button type="button" class="on" data-mode="login">Sign in</button>
@@ -155,14 +156,47 @@
           </button>
         </span>
       </label>
+      <a href="#" class="auth-link" id="forgotLink">Forgot password?</a>
       <div class="auth-err" id="authErr" role="alert"></div>
       <button type="submit" class="primary" id="authSubmit">Sign in</button>
     </form>
     <div class="or"><span>or</span></div>
     <button type="button" class="guest" id="guestBtn">Continue as guest</button>
     <p class="modal-note">Guest chats are not saved. Signed-in chats are stored so you can reopen them later.</p>
+    </div>
+
+    <!-- password recovery: three different ways, see app/api/recovery.py -->
+    <div id="recoverPane" hidden>
+      <form id="forgotForm" class="rec-form" novalidate>
+        <p class="modal-sub">Enter your account email. We will send you a link to choose a new password.</p>
+        <label>Email<input type="email" id="forgotEmail" autocomplete="email" placeholder="you@example.com" required maxlength="254"></label>
+        <div class="auth-err" id="forgotMsg" role="status"></div>
+        <button type="submit" class="primary">Send reset link</button>
+        <p class="modal-note">Staff accounts cannot be reset by email. Admins: ask an owner for a reset link.
+          Owners: <a href="#" id="codeLink">use a recovery code</a>.</p>
+      </form>
+
+      <form id="codeForm" class="rec-form" novalidate hidden>
+        <p class="modal-sub">Use one of the recovery codes you saved. Each code works only once.</p>
+        <label>Email<input type="email" id="codeEmail" autocomplete="username" required maxlength="254"></label>
+        <label>Recovery code<input type="text" id="codeValue" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" required maxlength="64"></label>
+        <label>New password<input type="password" id="codePass" autocomplete="new-password" placeholder="At least 12 characters" required maxlength="200"></label>
+        <div class="auth-err" id="codeMsg" role="alert"></div>
+        <button type="submit" class="primary">Change password</button>
+      </form>
+
+      <form id="resetForm" class="rec-form" novalidate hidden>
+        <p class="modal-sub">Choose a new password for your account.</p>
+        <label>New password<input type="password" id="resetPass" autocomplete="new-password" placeholder="At least 8 characters (12 for staff)" required maxlength="200"></label>
+        <label>Type it again<input type="password" id="resetPass2" autocomplete="new-password" required maxlength="200"></label>
+        <div class="auth-err" id="resetMsg" role="alert"></div>
+        <button type="submit" class="primary">Save new password</button>
+      </form>
+
+      <p class="rec-back"><a href="#" id="backToSignin">&larr; Back to sign in</a></p>
+    </div>
   </div>
 </div>
-<script src="/static/js/app.js?v=11"></script>
+<script src="/static/js/app.js?v=16"></script>
 </body>
 </html>

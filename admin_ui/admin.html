@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin dashboard - KSBL Student Helpdesk</title>
+<link rel="icon" type="image/png" href="/static/img/favicon.png">
+<script src="/static/js/theme.js"></script>
+<link rel="stylesheet" href="/static/css/style.css?v=12">
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body class="admin">
+
+<header class="adm-top">
+  <a class="logo" href="/" aria-label="Back to the helpdesk"><img src="/static/img/ksbl-menu-logo.png" alt="KSBL"></a>
+  <div class="adm-title">Helpdesk admin</div>
+  <div class="adm-who" id="who"></div>
+  <a class="adm-link" href="/">Back to helpdesk</a>
+  <button class="adm-btn ghost" id="logout" type="button">Sign out</button>
+</header>
+
+
+
+<main class="adm-main" id="dash">
+  <section class="cards" id="cards" aria-label="Key numbers"></section>
+
+  <section class="panel">
+    <h2>AI models <span class="hint">which ones are answering right now</span></h2>
+    <div class="models" id="models"></div>
+    <p class="adm-err" id="llmError"></p>
+  </section>
+
+  <nav class="adm-tabs" role="tablist" aria-label="Dashboard sections">
+    <button type="button" role="tab" data-tab="unanswered" class="on">Unanswered questions</button>
+    <button type="button" role="tab" data-tab="disliked">Disliked answers</button>
+    <button type="button" role="tab" data-tab="flagged">Suspicious questions</button>
+    <button type="button" role="tab" data-tab="users">Users</button>
+    <button type="button" role="tab" data-tab="audit">Audit log</button>
+    <button type="button" role="tab" data-tab="account">My password</button>
+  </nav>
+
+  <section class="panel" id="tabBody" aria-live="polite"></section>
+</main>
+
+<template id="pwTemplate">
+  <form class="pw-form" id="pwForm">
+    <p>Admin and owner passwords must be at least 12 characters. Changing it signs out your other devices.</p>
+    <label>Current password <input id="pwCur" type="password" autocomplete="current-password" required maxlength="200"></label>
+    <label>New password <input id="pwNew" type="password" autocomplete="new-password" required minlength="12" maxlength="200"></label>
+    <button class="adm-btn" type="submit">Change password</button>
+    <p class="adm-msg" id="pwMsg" role="status"></p>
+  </form>
+</template>
+
+<script src="/admin/admin.js"></script>
+</body>
+</html>

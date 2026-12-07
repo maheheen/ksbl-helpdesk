@@ -5,7 +5,7 @@ import time
 
 import numpy as np
 
-from .config import GEMINI_API_KEY, EMBED_MODEL, EMBED_DIM
+from ..core.config import GEMINI_API_KEY, EMBED_MODEL, EMBED_DIM
 
 log = logging.getLogger("helpdesk.embeddings")
 

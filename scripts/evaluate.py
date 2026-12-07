@@ -9,9 +9,9 @@ Results are written to eval/results.md
 import argparse, json, re, statistics, sys, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from app.chunking import build_chunks
-from app.retriever import Retriever
-from app.config import LLM_READY
+from app.rag.chunking import build_chunks
+from app.rag.retriever import Retriever
+from app.core.config import LLM_READY
 
 ROOT = Path(__file__).resolve().parent.parent
 EVAL = [json.loads(l) for l in (ROOT / "eval" / "eval_set.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
@@ -57,7 +57,7 @@ def retrieval_metrics(ret, k=6):
 
 
 def e2e(ret):
-    from app import llm
+    from app.rag import llm
     rows, lat, models_used = [], [], {}
     for e in EVAL:
         t0 = time.time()
@@ -123,7 +123,7 @@ def main():
             print("ablate", size, round(x["hit@3"], 2))
 
     if a.model:
-        from app import llm
+        from app.rag import llm
         llm.CHAIN = [a.model]; out.append(f"\nModel under test: {a.model}")
     if a.llm:
         if not LLM_READY: sys.exit("Set GEMINI_API_KEY (or GROQ_API_KEY) in .env for --llm")

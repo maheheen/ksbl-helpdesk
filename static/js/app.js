@@ -22,7 +22,9 @@ const QUESTIONS = {
              "What is the KSBL code of conduct about?", "When does the Fall 2026 semester start?"],
 };
 
-function esc(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+// links to sources: only real web addresses (never javascript: or data: links)
+function safeUrl(u){ return /^https?:\/\//i.test(u||"") ? u : "#"; }
 
 // Minimal, safe markdown: escape first, then **bold**, bullets, paragraphs, [n] citations.
 function render(text, sources, refs){
@@ -33,7 +35,7 @@ function render(text, sources, refs){
   h = h.replace(/^\s*\*(?!\s)(.+?)\*\s*$/gm,"<i>$1</i>");
   h = h.replace(/\[(\d+)\]/g,(m,n)=>{
     const si = refs && refs[n]; if(!si || !sources[si-1]) return "";
-    return `<sup><a href="${esc(sources[si-1].url)}" target="_blank" rel="noopener" title="${esc(sources[si-1].title)}">${si}</a></sup>`;
+    return `<sup><a href="${esc(safeUrl(sources[si-1].url))}" target="_blank" rel="noopener" title="${esc(sources[si-1].title)}">${si}</a></sup>`;
   });
   h = h.replace(/(<sup>(?:(?!<\/sup>).)*<\/sup>)(?:\1)+/g,"$1");
   const out=[]; let list=false;
@@ -74,7 +76,7 @@ function extras(data){
   if(data.sources && data.sources.length){
     const s=document.createElement("div"); s.className="sources";
     s.innerHTML="<b>Sources</b>"+data.sources.map((x,i)=>
-      `<a href="${esc(x.url)}" target="_blank" rel="noopener">${i+1}. ${esc(x.title)} <small>· ${esc(x.category)}</small></a>`).join("");
+      `<a href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener">${i+1}. ${esc(x.title)} <small>· ${esc(x.category)}</small></a>`).join("");
     wrap.appendChild(s);
   }
   const fb=document.createElement("div"); fb.className="fb";
@@ -82,7 +84,7 @@ function extras(data){
   fb.querySelectorAll("button").forEach(b=>b.onclick=async()=>{
     fb.querySelectorAll("button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
     fetch("/api/feedback",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({chat_id:data.chat_id,value:+b.dataset.v})});
+      body:JSON.stringify({chat_id:data.chat_id,value:+b.dataset.v,vote_token:data.vote_token||null})});
   });
   wrap.appendChild(fb);
   return wrap;
@@ -139,14 +141,24 @@ async function api(path, opts={}){
   return data;
 }
 
+// The Admin dashboard link exists in the page only for admins and owners. (The server refuses /admin to
+// everyone else anyway; this just keeps the menu clean.)
+function adminLink(show){
+  const old=$("menuAdmin"); if(old) old.remove();
+  if(!show) return;
+  const a=document.createElement("a"); a.href="/admin"; a.id="menuAdmin"; a.className="acct-admin"; a.textContent="Admin dashboard";
+  $("menuHistory").after(a);
+}
+
 function paintUser(){
   const btn=$("acctBtn");
   if(user){
     btn.innerHTML='<span class="dot">'+esc(user.email[0].toUpperCase())+'</span>Account';
     $("acctEmail").textContent=user.email;
+    adminLink(user.role==="admin" || user.role==="owner");
     $("who").innerHTML='Signed in as <b>'+esc(user.email)+'</b> · your chats are saved';
   }else{
-    btn.textContent="Sign in";
+    btn.textContent="Sign in"; adminLink(false);
     $("who").innerHTML='Chatting as <b>guest</b> · history is not saved. <a href="#" id="whoSignin">Sign in</a> to keep your chats.';
     const l=$("whoSignin"); if(l) l.onclick=e=>{e.preventDefault();openModal()};
   }
@@ -159,9 +171,10 @@ function setMode(m){
   document.querySelectorAll(".auth-tabs button").forEach(b=>b.classList.toggle("on",b.dataset.mode===m));
   authSubmit.textContent = m==="login" ? "Sign in" : "Create account";
   $("authPass").autocomplete = m==="login" ? "current-password" : "new-password";
+  $("forgotLink").hidden = m!=="login";
 }
 function resetEye(){ const i=$("authPass"); i.type="password"; $("pwEye").classList.remove("show"); }
-function openModal(){ setMode("login"); modal.hidden=false; setTimeout(()=>$("authEmail").focus(),50); }
+function openModal(){ showPane("signin"); setMode("login"); modal.hidden=false; setTimeout(()=>$("authEmail").focus(),50); }
 function closeModal(){ modal.hidden=true; resetEye(); try{ if(!user) sessionStorage.setItem("ksbl-guest","1"); }catch(e){} }
 document.querySelectorAll(".auth-tabs button").forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
 $("guestBtn").onclick=closeModal; $("authClose").onclick=closeModal;
@@ -175,10 +188,67 @@ authForm.addEventListener("submit", async e=>{
   authSubmit.disabled=true;
   try{
     const d = await api("/api/auth/"+authMode,{method:"POST",body:JSON.stringify({email,password})});
-    user={email:d.email}; $("authPass").value=""; resetEye(); modal.hidden=true; paintUser(); newChat();
+    user={email:d.email, role:d.role}; $("authPass").value=""; resetEye(); modal.hidden=true; paintUser(); newChat();
   }catch(err){ authErr.textContent=err.message; }
   authSubmit.disabled=false;
 });
+
+// ---- forgotten password: email link (students), recovery code (owners), reset link (students and admins) ----
+let resetToken = null;
+const PANES = {signin:"Welcome to the KSBL Helpdesk", forgot:"Forgot your password?", code:"Owner recovery", reset:"Choose a new password"};
+function showPane(name){
+  $("signinPane").hidden = name!=="signin";
+  $("recoverPane").hidden = name==="signin";
+  $("forgotForm").hidden = name!=="forgot"; $("codeForm").hidden = name!=="code"; $("resetForm").hidden = name!=="reset";
+  $("authTitle").textContent = PANES[name];
+  ["forgotMsg","codeMsg","resetMsg","authErr"].forEach(id=>{ $(id).textContent=""; $(id).classList.remove("ok"); });
+  const first = {forgot:"forgotEmail", code:"codeEmail", reset:"resetPass"}[name];
+  if(first) setTimeout(()=>$(first).focus(),50);
+}
+function say(id, text, ok){ $(id).textContent=text; $(id).classList.toggle("ok", !!ok); }
+async function submitOnce(form, fn){
+  const b=form.querySelector("button[type=submit]"); b.disabled=true;
+  try{ await fn(); } finally{ b.disabled=false; }
+}
+$("forgotLink").onclick=e=>{ e.preventDefault(); $("forgotEmail").value=$("authEmail").value.trim(); showPane("forgot"); };
+$("codeLink").onclick=e=>{ e.preventDefault(); $("codeEmail").value=$("forgotEmail").value.trim(); showPane("code"); };
+$("backToSignin").onclick=e=>{ e.preventDefault(); resetToken=null; showPane("signin"); };
+
+$("forgotForm").addEventListener("submit", e=>{ e.preventDefault(); submitOnce(e.target, async()=>{
+  const email=$("forgotEmail").value.trim();
+  if(!email) return say("forgotMsg","Please enter your email.");
+  try{ const d=await api("/api/auth/forgot",{method:"POST",body:JSON.stringify({email})}); say("forgotMsg", d.message, true); }
+  catch(err){ say("forgotMsg", err.message); }
+});});
+
+$("codeForm").addEventListener("submit", e=>{ e.preventDefault(); submitOnce(e.target, async()=>{
+  const email=$("codeEmail").value.trim(), code=$("codeValue").value.trim(), new_password=$("codePass").value;
+  if(!email||!code||!new_password) return say("codeMsg","Please fill in all three fields.");
+  try{
+    const d=await api("/api/auth/recover",{method:"POST",body:JSON.stringify({email,code,new_password})});
+    $("codeValue").value=$("codePass").value=""; showPane("signin"); $("authEmail").value=email; say("authErr", d.message, true);
+  }catch(err){ say("codeMsg", err.message); }
+});});
+
+$("resetForm").addEventListener("submit", e=>{ e.preventDefault(); submitOnce(e.target, async()=>{
+  const p1=$("resetPass").value, p2=$("resetPass2").value;
+  if(!p1) return say("resetMsg","Please type a new password.");
+  if(p1!==p2) return say("resetMsg","The two passwords do not match.");
+  try{
+    const d=await api("/api/auth/reset",{method:"POST",body:JSON.stringify({token:resetToken,new_password:p1})});
+    resetToken=null; $("resetPass").value=$("resetPass2").value=""; showPane("signin"); say("authErr", d.message, true);
+  }catch(err){ say("resetMsg", err.message); }
+});});
+
+// A reset link looks like https://site/#reset=TOKEN. The token is after '#', so it never reaches the server in a
+// URL or its logs; we take it and remove it from the address bar (and browser history) straight away.
+function takeResetToken(){
+  const m = location.hash.match(/^#reset=([A-Za-z0-9_-]{20,200})$/);
+  if(!m) return false;
+  resetToken = m[1];
+  window.history.replaceState(null, "", location.pathname + location.search);   // (app.js has its own "history" = chat)
+  return true;
+}
 
 $("pwEye").onclick=()=>{
   const i=$("authPass"), show=i.type==="password";
@@ -267,6 +337,7 @@ async function loadConversation(id){
 (async function initAuth(){
   try{ const d=await api("/api/auth/me"); user=d.user; }catch(e){ user=null; }
   paintUser();
+  if(takeResetToken()){ modal.hidden=false; showPane("reset"); return; }
   let seen=false; try{ seen=!!sessionStorage.getItem("ksbl-guest"); }catch(e){}
   if(!user && !seen) openModal();
 })();

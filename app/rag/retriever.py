@@ -17,7 +17,7 @@ from collections import Counter
 from functools import lru_cache
 import numpy as np
 
-from .config import INDEX_DIR, GEMINI_API_KEY, TOP_K, EMBED_MODEL
+from ..core.config import INDEX_DIR, GEMINI_API_KEY, TOP_K, EMBED_MODEL
 
 log = logging.getLogger("helpdesk.retriever")
 

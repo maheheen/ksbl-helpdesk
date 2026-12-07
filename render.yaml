@@ -6,7 +6,7 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:
       - key: GEMINI_API_KEY
@@ -19,3 +19,17 @@ services:
         value: gemini-embedding-2
       - key: COOKIE_SECURE
         value: "1"           # Render serves the site over HTTPS
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"           # Render's proxy adds the visitor's address to X-Forwarded-For (used for rate limits)
+      - key: ADMIN_EMAILS
+        sync: false          # the owner email(s) for the admin dashboard
+      - key: ADMIN_INITIAL_PASSWORD
+        sync: false          # 12+ characters; creates the owner account on start-up
+      - key: PUBLIC_URL
+        sync: false          # your site's address, e.g. https://ksbl-helpdesk.onrender.com (used in reset links)
+      - key: SMTP_HOST
+        sync: false          # e.g. smtp.gmail.com, for password-reset emails
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false

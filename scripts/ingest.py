@@ -10,8 +10,8 @@ import json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import numpy as np
-from app.chunking import build_chunks
-from app.config import INDEX_DIR, GEMINI_API_KEY, EMBED_MODEL
+from app.rag.chunking import build_chunks
+from app.core.config import INDEX_DIR, GEMINI_API_KEY, EMBED_MODEL
 
 BATCH = 20
 
@@ -26,7 +26,7 @@ def main():
         print("Skipping embeddings (no key or --no-embed). Keyword search will be used.")
         return
 
-    from app.embeddings import embed
+    from app.rag.embeddings import embed
     texts = [f"{c['title']} ({c['category']})\n{c['text']}" for c in chunks]
     partial = INDEX_DIR / "emb_partial.npy"
     pmeta = INDEX_DIR / "emb_partial.model"

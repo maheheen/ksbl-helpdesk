@@ -1,0 +1,63 @@
+/* Admin dashboard: same KSBL colours and font as the helpdesk (variables come from style.css) */
+body.admin{background:var(--chat-bg);min-height:100vh}
+.adm-top{display:flex;align-items:center;gap:18px;padding:12px 24px;background:var(--navy);border-bottom:2px solid var(--orange);color:#fff}
+.adm-top .logo img{height:48px}
+.adm-title{font:400 22px/1 MyriadPro-Cond,sans-serif;letter-spacing:.4px}
+.adm-who{margin-left:auto;font-size:14px;opacity:.9}
+.adm-who b{color:var(--amber);font-weight:600}
+.adm-link{color:#fff;font-size:15px}
+.adm-btn{background:var(--blue);color:#fff;border:0;border-radius:4px;padding:8px 16px;font:inherit;font-size:15px;cursor:pointer}
+.adm-btn:hover{background:var(--amber);color:#000}
+.adm-btn.ghost{background:transparent;border:1px solid rgba(255,255,255,.6)}
+.adm-btn.small{padding:4px 10px;font-size:13px}
+.adm-btn.danger{background:#c0392b}
+.adm-btn.danger:hover{background:var(--amber)}
+.adm-btn:disabled{opacity:.5;cursor:not-allowed}
+.adm-err{color:#c0392b;min-height:1.2em;margin:8px 0 0}
+.adm-msg{min-height:1.2em;margin:8px 0 0;color:var(--blue)}
+
+.pw-form label{display:block;margin:12px 0;font-size:14px;color:var(--muted)}
+.pw-form input{display:block;width:100%;margin-top:4px;padding:9px 10px;border:1px solid var(--border);border-radius:4px;font:inherit;background:var(--bg);color:var(--ink)}
+.pw-form{max-width:420px}
+
+.adm-main{max-width:1180px;margin:0 auto;padding:24px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--border);border-top:3px solid var(--amber);border-radius:0 0 6px 6px;padding:14px 16px}
+.card .num{font-size:30px;font-weight:600;color:var(--navy)}
+.card .lbl{font-size:13px;color:var(--muted)}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:18px 20px;margin-bottom:18px;overflow-x:auto}
+.panel h2{margin:0 0 12px;font-size:19px;font-weight:600;color:var(--navy)}
+.hint{font-size:13px;color:var(--muted);font-weight:400;margin-left:6px}
+.models{display:flex;flex-wrap:wrap;gap:8px}
+.pill{font-size:13px;padding:4px 10px;border-radius:12px;border:1px solid var(--border)}
+.pill.ok{background:#e6f4ea;border-color:#9ccfa8;color:#1e6b34}
+.pill.busy{background:#fdf1e1;border-color:#f3c98b;color:#8a5300}
+.badge{font-size:12px;padding:2px 8px;border-radius:10px;background:var(--soft);color:var(--ink)}
+.badge.owner{background:var(--navy);color:#fff}
+.badge.admin{background:var(--blue);color:#fff}
+.badge.off{background:#c0392b;color:#fff}
+
+.adm-tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:-1px}
+.adm-tabs button{background:transparent;border:1px solid transparent;border-bottom:0;padding:10px 14px;font:inherit;font-size:15px;color:var(--ink);cursor:pointer;border-radius:6px 6px 0 0}
+.adm-tabs button.on{background:var(--card);border-color:var(--border);color:var(--blue);box-shadow:inset 0 3px 0 var(--amber)}
+.adm-tabs + .panel{border-top-left-radius:0}
+
+table.grid{width:100%;border-collapse:collapse;font-size:14px}
+.grid th{text-align:left;color:var(--muted);font-weight:600;border-bottom:1px solid var(--border);padding:8px 10px;white-space:nowrap}
+.grid td{border-bottom:1px solid var(--soft);padding:8px 10px;vertical-align:top}
+.grid td.q{font-weight:600;max-width:340px}
+.grid td.a{color:var(--muted);max-width:460px}
+.grid td.when{white-space:nowrap;color:var(--muted)}
+.grid td.act{white-space:nowrap}
+.grid td.act .adm-btn{margin-right:6px}
+.empty{color:var(--muted);margin:6px 0}
+
+[data-theme="dark"] .card .num,[data-theme="dark"] .panel h2{color:#fff}
+[data-theme="dark"] .pill.ok{background:#173d24;color:#a8e0b8}
+[data-theme="dark"] .pill.busy{background:#3d2a0f;color:#f3c98b}
+@media (max-width:700px){.adm-top{flex-wrap:wrap}.adm-who{margin-left:0;width:100%;order:5}.adm-main{padding:14px}}
+.secret-box{border:1px solid var(--amber);background:rgba(250,166,51,.08);border-radius:6px;padding:14px 16px;margin:0 0 16px;max-width:640px}
+.secret-box p{margin:6px 0 10px;font-size:14px}
+.secret{width:100%;padding:8px;margin-bottom:8px;font:13px monospace;border:1px solid var(--border);background:var(--bg);color:var(--ink)}
+.codes{font:15px/1.7 monospace;background:var(--bg);border:1px solid var(--border);padding:10px 14px;margin:0 0 10px;display:inline-block}
+.panel h2.spaced{margin-top:28px}
