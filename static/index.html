@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Student Helpdesk - Karachi School of Business &amp; Leadership</title>
+<link rel="icon" type="image/png" href="/static/img/favicon.png">
+<link rel="icon" type="image/x-icon" href="/static/img/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
+<script src="/static/js/theme.js"></script>
+<link rel="stylesheet" href="/static/css/style.css?v=12">
+</head>
+<body>
+
+<div class="top">
+  <header class="site-header">
+    <a class="logo" href="https://www.ksbl.edu.pk/" target="_blank" rel="noopener" aria-label="KSBL home">
+      <img src="/static/img/ksbl-menu-logo.png" alt="Karachi School of Business &amp; Leadership">
+    </a>
+    <nav class="top-nav" aria-label="KSBL main menu">
+      <a href="https://www.ksbl.edu.pk/mba/" target="_blank" rel="noopener">Programs</a>
+      <a href="https://www.ksbl.edu.pk/mba/admissions/" target="_blank" rel="noopener" class="active">Admissions</a>
+      <a href="https://www.ksbl.edu.pk/executive-education/" target="_blank" rel="noopener">Executive Education</a>
+      <a href="https://www.ksbl.edu.pk/news/" target="_blank" rel="noopener">News</a>
+      <a href="https://www.ksbl.edu.pk/faculty/" target="_blank" rel="noopener">Faculty &amp; Research</a>
+      <a href="https://www.ksbl.edu.pk/life-at-ksbl/" target="_blank" rel="noopener">Life at KSBL</a>
+      <a href="http://ksbl.edu.pk/applynow" target="_blank" rel="noopener" class="cta">Spring 2027 Admissions</a>
+    </nav>
+    <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to dark theme" title="Switch theme">
+      <svg class="i-moon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <svg class="i-sun" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+    </button>
+    <div class="acct" id="acct">
+      <button class="acct-btn" id="acctBtn" type="button" aria-haspopup="true">Sign in</button>
+      <div class="acct-menu" id="acctMenu" hidden>
+        <div class="acct-email" id="acctEmail"></div>
+        <button type="button" id="menuHistory">Chat history</button>
+        <button type="button" id="menuLogout">Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <h1>Student Helpdesk</h1>
+    <p>Instant answers from KSBL's official website and Student Handbook</p>
+  </section>
+</div>
+
+<div class="tabbar" role="tablist" id="tabbar">
+  <button class="tab active" role="tab" data-cat="all">Ask Anything</button>
+  <button class="tab" role="tab" data-cat="admissions">Admissions</button>
+  <button class="tab" role="tab" data-cat="fees">Fees &amp; Scholarships</button>
+  <button class="tab" role="tab" data-cat="programs">Programs</button>
+  <button class="tab" role="tab" data-cat="campus">Campus &amp; Wellness</button>
+  <button class="tab" role="tab" data-cat="policies">Policies &amp; Contact</button>
+</div>
+
+<div class="shell no-anim" id="shell">
+<aside class="sidebar" id="sidebar" aria-label="Chat history">
+  <div class="sb-in">
+    <div class="sb-head">
+      <b>Chat history</b>
+      <button type="button" class="sb-close" id="sbClose" aria-label="Close history panel" title="Close panel">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="M16 9l-3 3 3 3"/></svg>
+      </button>
+    </div>
+    <button type="button" class="sb-new" id="sbNew">+ New chat</button>
+    <div class="sb-list" id="sbList"></div>
+  </div>
+</aside>
+<div class="sb-backdrop" id="sbBackdrop" hidden></div>
+
+<main class="chat-page">
+  <div class="statusbar">
+    <span class="sb-toggle-wrap">
+      <button type="button" class="sb-open" id="sbOpen" aria-label="Open history panel" title="Open history panel">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="M14 9l3 3-3 3"/></svg>
+        <span>History</span>
+      </button>
+      <span class="who" id="who">Chatting as guest</span>
+    </span>
+    <span class="status-actions">
+      <button type="button" class="linkbtn" id="newChat">+ New chat</button>
+    </span>
+  </div>
+  <div class="chips" id="chips" aria-label="Suggested questions"></div>
+
+  <div class="chat" id="chat" role="log" aria-live="polite"></div>
+
+  <form class="composer" id="form" autocomplete="off">
+    <input id="input" type="text" maxlength="500" placeholder="Type your question, e.g. What is the per credit hour fee?" aria-label="Your question">
+    <button type="submit" id="send">Ask</button>
+  </form>
+  <p class="hint">Answers are generated from KSBL's published information and may be incomplete. Please confirm fees, dates and policies with the Admissions office.</p>
+</main>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div class="f-brand">
+      <img src="/static/img/ksbl-menu-logo.png" alt="KSBL">
+      <p>Karachi School of Business &amp; Leadership</p>
+      <div class="social" aria-label="KSBL on social media">
+        <a href="https://www.instagram.com/ksbl_pakistan/" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram"><i class="fb">&#xf16d;</i></a>
+        <a href="https://www.linkedin.com/school/ksbl/" target="_blank" rel="noopener" aria-label="LinkedIn" title="LinkedIn"><i class="fb">&#xf0e1;</i></a>
+        <a href="https://www.facebook.com/KSBLPakistan" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook"><i class="fb">&#xf39e;</i></a>
+        <a href="https://www.google.com/maps/search/?api=1&amp;query=Karachi+School+of+Business+and+Leadership" target="_blank" rel="noopener" aria-label="Google" title="Find KSBL on Google"><i class="fb">&#xf1a0;</i></a>
+        <a href="https://twitter.com/ksblpakistan" target="_blank" rel="noopener" aria-label="X (Twitter)" title="X"><i class="fb">&#xe61b;</i></a>
+        <a href="https://www.youtube.com/user/ksblpakistan" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube"><i class="fb">&#xf167;</i></a>
+      </div>
+    </div>
+
+    <div class="f-col">
+      <h3>Contact KSBL</h3>
+      <ul>
+        <li><b>Admissions:</b> <a href="mailto:admissions@ksbl.edu.pk">admissions@ksbl.edu.pk</a></li>
+        <li><b>UAN:</b> +92 (21) 111 11 KSBL (5725)</li>
+        <li><b>Tel:</b> +92 (21) 38771999, Ext: 172, 174 &amp; 175</li>
+        <li><b>Office hours:</b> 9:00 am – 5:00 pm, Monday to Friday</li>
+        <li>National Stadium Road, Opp. Liaquat National Hospital, Karachi - 74800</li>
+      </ul>
+    </div>
+
+    <div class="f-col">
+      <h3>Quick links</h3>
+      <ul>
+        <li><a href="https://www.ksbl.edu.pk/admission-schedule/" target="_blank" rel="noopener">Admission Schedule</a></li>
+        <li><a href="https://www.ksbl.edu.pk/mba/fees/" target="_blank" rel="noopener">Fee Structure</a></li>
+        <li><a href="https://www.ksbl.edu.pk/mba/financial-assistance/" target="_blank" rel="noopener">Financial Support &amp; Scholarships</a></li>
+        <li><a href="https://www.ksbl.edu.pk/qec/" target="_blank" rel="noopener">Student Handbook &amp; Academic Calendar</a></li>
+        <li><a href="https://www.ksbl.edu.pk/contact-us/" target="_blank" rel="noopener">Contact Us</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>
+
+
+<div class="modal" id="authModal" hidden role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <div class="modal-card">
+    <button type="button" class="modal-x" id="authClose" aria-label="Close">&times;</button>
+    <h2 id="authTitle">Welcome to the KSBL Helpdesk</h2>
+    <p class="modal-sub">Sign in to save your chats, or continue as a guest.</p>
+    <div class="auth-tabs">
+      <button type="button" class="on" data-mode="login">Sign in</button>
+      <button type="button" data-mode="register">Create account</button>
+    </div>
+    <form id="authForm" novalidate>
+      <label>Email<input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com" required></label>
+      <label>Password
+        <span class="pw-wrap">
+          <input type="password" id="authPass" autocomplete="current-password" placeholder="At least 8 characters" required>
+          <button type="button" class="pw-eye" id="pwEye" aria-label="Show password" title="Show password">
+            <svg class="e-on" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3.2"/></svg>
+            <svg class="e-off" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.5 0 10.5 7 10.5 7a17 17 0 0 1-3.2 3.9M6.6 6.6A17 17 0 0 0 1.5 12S5.5 19 12 19c1.6 0 3-.4 4.3-1"/><path d="M9.9 9.9a3.2 3.2 0 0 0 4.2 4.2"/></svg>
+          </button>
+        </span>
+      </label>
+      <div class="auth-err" id="authErr" role="alert"></div>
+      <button type="submit" class="primary" id="authSubmit">Sign in</button>
+    </form>
+    <div class="or"><span>or</span></div>
+    <button type="button" class="guest" id="guestBtn">Continue as guest</button>
+    <p class="modal-note">Guest chats are not saved. Signed-in chats are stored so you can reopen them later.</p>
+  </div>
+</div>
+<script src="/static/js/app.js?v=11"></script>
+</body>
+</html>

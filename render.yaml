@@ -1,0 +1,21 @@
+# One-click deploy on Render (https://render.com): New > Blueprint > pick this repository.
+# Then add your API keys under the service's Environment tab (they are NOT stored in this file).
+services:
+  - type: web
+    name: ksbl-helpdesk
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /api/health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false          # you type the value in the Render dashboard
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+      - key: GEMINI_EMBED_MODEL
+        value: gemini-embedding-2
+      - key: COOKIE_SECURE
+        value: "1"           # Render serves the site over HTTPS

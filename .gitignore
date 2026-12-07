@@ -1,0 +1,21 @@
+# secrets - never commit (use .env.example as the template)
+.env
+
+# local environment and caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+
+# runtime data (created automatically)
+data/helpdesk.db*
+data/index/emb_partial.*
+
+# raw downloads: large and re-creatable (scripts/crawl.py, scripts/fetch_pdfs.py);
+# the extracted text in data/pages and data/pdf_text IS committed
+data/pdfs/
+data/raw/
+
+# scratch evaluation outputs
+eval/results_*.md

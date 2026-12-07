@@ -1,0 +1,9 @@
+# Runtime dependencies (tested versions). Install: pip install -r requirements.txt
+fastapi==0.165.2
+uvicorn[standard]==0.55.0
+pydantic==2.14.4
+google-genai==3.7.0
+numpy==2.5.5
+python-dotenv==1.2.4
+requests==2.34.2
+beautifulsoup4==4.15.0
