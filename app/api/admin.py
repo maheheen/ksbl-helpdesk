@@ -13,12 +13,13 @@ Every change is written to the audit log.
 import hmac
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 
 from ..core import db
-from ..core.config import ADMIN_RESET_LINK_MINUTES, LLM_READY
+from ..core.config import ADMIN_RESET_LINK_MINUTES, LLM_READY, MAX_UPLOAD_BYTES
 from ..core.security import RateLimiter, client_ip
-from ..rag import llm, pipeline
-from ..schemas import PasswordConfirm, RoleChange, StatusChange
+from ..rag import documents, llm, pipeline
+from ..schemas import DocStatusIn, PasswordConfirm, RoleChange, StatusChange
 from .auth import STAFF, _hash, current_user, effective_role
 from .recovery import new_recovery_codes, new_reset_link
 
@@ -160,3 +161,68 @@ def recovery_codes_create(body: PasswordConfirm, request: Request, actor: dict =
     codes = new_recovery_codes(actor["id"])
     db.audit(actor["email"], "recovery_codes_created", actor["email"], f"{len(codes)} codes")
     return {"codes": codes}
+
+
+# ---- documents (notices, circulars, handbooks added by staff) --------------------------------------------------
+def _doc_or_404(doc_id: int) -> dict:
+    d = db.get_document(doc_id)
+    if not d:
+        raise HTTPException(404, "Document not found.")
+    return d
+
+
+@router.get("/documents")
+def list_documents(_: dict = Depends(require_admin)):
+    return {"items": db.list_documents(), "categories": documents.CATEGORIES, "max_mb": MAX_UPLOAD_BYTES // (1024 * 1024)}
+
+
+@router.post("/documents")
+async def upload_document(request: Request, title: str = Query(max_length=160), category: str = Query(max_length=60),
+                          filename: str = Query(max_length=200), valid_for: str = Query("", max_length=60),
+                          admin: dict = Depends(require_admin)):
+    """The file is the raw request body (no multipart parser needed); its details travel in the query string."""
+    write_limiter.check(client_ip(request))
+    data = await request.body()
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, f"File too large (limit {MAX_UPLOAD_BYTES // (1024 * 1024)} MB).")
+    try:
+        doc = await run_in_threadpool(documents.add, title, category, valid_for, filename, data, admin["email"])
+    except documents.DocError as e:
+        raise HTTPException(400, str(e))
+    db.audit(admin["email"], "add_document", f"#{doc['id']} {doc['title']}", doc["filename"])
+    pipeline.reset_retriever()
+    return doc
+
+
+@router.post("/documents/{doc_id}/status")
+def document_status(doc_id: int, body: DocStatusIn, request: Request, admin: dict = Depends(require_admin)):
+    write_limiter.check(client_ip(request))
+    d = _doc_or_404(doc_id)
+    db.set_document_status(doc_id, "hidden" if body.hidden else "active")
+    db.audit(admin["email"], "hide_document" if body.hidden else "show_document", f"#{doc_id} {d['title']}", "")
+    pipeline.reset_retriever()
+    return {"ok": True}
+
+
+@router.delete("/documents/{doc_id}")
+def delete_document(doc_id: int, request: Request, admin: dict = Depends(require_admin)):
+    write_limiter.check(client_ip(request))
+    d = _doc_or_404(doc_id)
+    db.delete_document(doc_id)
+    documents.remove_files(doc_id)
+    db.audit(admin["email"], "delete_document", f"#{doc_id} {d['title']}", d["filename"])
+    pipeline.reset_retriever()
+    return {"ok": True}
+
+
+@router.post("/reindex")
+def reindex(request: Request, admin: dict = Depends(require_admin)):
+    """Rebuild the live search index now, and retry embedding for documents that are still keyword-only."""
+    write_limiter.check(client_ip(request))
+    retried = 0
+    for d in db.list_documents():
+        if not d["embedded"] and not d["embed_state"].startswith("embedding"):
+            documents.start_embedding(d["id"]); retried += 1
+    pipeline.reset_retriever()
+    db.audit(admin["email"], "reindex", "search index", f"{retried} document(s) re-embedded")
+    return {"ok": True, "retried": retried}

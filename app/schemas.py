@@ -59,3 +59,8 @@ class RoleChange(BaseModel):
 
 class StatusChange(BaseModel):
     disabled: bool
+
+
+
+class DocStatusIn(BaseModel):
+    hidden: bool

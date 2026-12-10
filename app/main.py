@@ -16,7 +16,7 @@ from .api import admin, auth, chat, monitoring, recovery
 from .core import db, mailer
 from .core.config import ADMIN_UI, API_DOCS, LLM_HEALTH_MONITOR, STATIC
 from .core.security import SECURITY_HEADERS, body_too_big, cross_site
-from .rag import llm, pipeline
+from .rag import documents, llm, pipeline
 
 log = logging.getLogger("helpdesk")
 
@@ -87,6 +87,18 @@ def admin_ui(request: Request, name: str = ""):
     filename, media = ADMIN_FILES[name]
     return FileResponse(ADMIN_UI / filename, media_type=media,
                         headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
+
+
+@app.get("/documents/{doc_id}/{name}", include_in_schema=False)
+def public_document(doc_id: int, name: str):
+    """The original of an active admin document (the 'source' link under an answer). Hidden ones are 404."""
+    d = db.get_document(doc_id)
+    if not d or d["status"] != "active" or d["filename"] != name:
+        raise HTTPException(404, "Not Found")
+    media = {"pdf": "application/pdf", "txt": "text/plain; charset=utf-8", "md": "text/plain; charset=utf-8",
+             "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}[d["ext"]]
+    return FileResponse(documents.original_path(doc_id, d["ext"]), media_type=media, filename=name if d["ext"] == "docx" else None,
+                        content_disposition_type="attachment" if d["ext"] == "docx" else "inline")
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

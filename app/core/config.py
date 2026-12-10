@@ -22,6 +22,7 @@ def _env_bool(name: str, default: bool = False) -> bool:
 DATA = ROOT / "data"
 INDEX_DIR = DATA / "index"
 DB_PATH = Path(os.getenv("HELPDESK_DB", str(DATA / "helpdesk.db")))
+UPLOADS = Path(os.getenv("HELPDESK_UPLOADS", str(DATA / "uploads")))     # documents added by admins
 STATIC = ROOT / "static"
 ADMIN_UI = ROOT / "admin_ui"          # admin dashboard files: served to admins only, never public
 
@@ -59,6 +60,7 @@ RATE_LIMIT_PER_MIN = int(os.getenv("RATE_LIMIT_PER_MIN", "20"))
 # use the connection's address. On Render / Railway / Heroku-style hosts set 1. The real visitor address is then
 # taken from the RIGHT end of the header (what our own proxy wrote), never the left end, which anyone can fake.
 TRUSTED_PROXY_HOPS = int(os.getenv("TRUSTED_PROXY_HOPS", "0"))
+MAX_UPLOAD_BYTES = 15 * 1024 * 1024     # one admin document (PDF / Word / text)
 MAX_BODY_BYTES = 64 * 1024        # no API request needs more; bigger bodies are refused before they are read
 
 # ---- roles: guest < student < admin < owner -----------------------------------------------------------------

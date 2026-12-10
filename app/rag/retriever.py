@@ -130,25 +130,33 @@ class Retriever:
     POOL = 40
 
     def __init__(self, chunks=None, dense=True, expand_query=True, routing=True, neighbours=True):
-        self.chunks = chunks if chunks is not None else \
+        base = chunks if chunks is not None else \
             [json.loads(l) for l in (INDEX_DIR / "chunks.jsonl").read_text(encoding="utf-8").splitlines()]
         self.expand_query, self.routing, self.neighbours = expand_query, routing, neighbours
+        emb_file = INDEX_DIR / "embeddings.npy"
+        self.emb = np.load(emb_file) if (dense and chunks is None and emb_file.exists()) else None
+        meta = INDEX_DIR / "embeddings.model"
+        if self.emb is not None and meta.exists() and meta.read_text().strip() != EMBED_MODEL:
+            log.warning(f"embeddings.npy was built with {meta.read_text().strip()} but GEMINI_EMBED_MODEL={EMBED_MODEL}: "
+                  "dense search disabled until you re-run scripts/ingest.py")
+            self.emb = None
+        if self.emb is not None and len(self.emb) != len(base):
+            log.warning(f"embeddings.npy has {len(self.emb)} rows but there are {len(base)} chunks: re-run scripts/ingest.py")
+            self.emb = None
+        if chunks is None:      # documents uploaded by admins (Admin > Documents) are searched together with the website
+            from .documents import load_extra
+            extra, extra_emb = load_extra()
+            if extra:
+                base = base + extra
+                if self.emb is not None:
+                    self.emb = np.vstack([self.emb, extra_emb])
+        self.chunks = base
         # Title + category are searchable too, so "fee" finds the Fees page.
         self.bm25 = BM25([tok(f"{c['title']} {c['category']} {c['text']}") for c in self.chunks])
         self.pos = {(c["url"], c["chunk_no"]): i for i, c in enumerate(self.chunks)}
         # chunks of each topic's official page, computed once (used by intent routing on every question)
         self.intent_rows = [[i for i, c in enumerate(self.chunks) if any(f.lower() in c["url"].lower() for f in frags)]
                             for _, frags in INTENTS]
-        emb = INDEX_DIR / "embeddings.npy"
-        self.emb = np.load(emb) if (dense and chunks is None and emb.exists()) else None
-        meta = INDEX_DIR / "embeddings.model"
-        if self.emb is not None and meta.exists() and meta.read_text().strip() != EMBED_MODEL:
-            log.warning(f"embeddings.npy was built with {meta.read_text().strip()} but GEMINI_EMBED_MODEL={EMBED_MODEL}: "
-                  "dense search disabled until you re-run scripts/ingest.py")
-            self.emb = None
-        if self.emb is not None and len(self.emb) != len(self.chunks):
-            log.warning(f"embeddings.npy has {len(self.emb)} rows but there are {len(self.chunks)} chunks: re-run scripts/ingest.py")
-            self.emb = None
         self.dense_ok = self.emb is not None and bool(GEMINI_API_KEY)
 
     PROGRAM_PAGES = ["bs-accounting-and-finance/", "bs-artificial-intelligence/", "bs-computer-science/", "ksbl.edu.pk/mba/",

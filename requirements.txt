@@ -7,3 +7,4 @@ numpy==2.5.5
 python-dotenv==1.2.4
 requests==2.34.2
 beautifulsoup4==4.15.0
+pypdf==6.17.0

@@ -64,7 +64,7 @@ function showTab(name) {
   ({ unanswered: () => logTable("unanswered", "Questions the bot could not answer", "Add this information to KSBL's pages (then re-run the ingest script) so the bot can answer next time."),
      disliked: () => logTable("disliked", "Answers students marked as not helpful", "Check these answers for mistakes."),
      flagged: () => logTable("flagged", "Questions that looked like attempts to trick the AI", "The AI refuses these; they are listed so you can watch for abuse."),
-     users: usersTable, audit: auditTable, account: passwordForm })[name]();
+     documents: documentsTab, users: usersTable, audit: auditTable, account: passwordForm })[name]();
 }
 
 function handle(e) {
@@ -141,8 +141,9 @@ async function setStatus(u, disabled) {
 async function auditTable() {
   const body = $("tabBody");
   let d; try { d = await api("/api/admin/audit"); } catch (e) { return handle(e); }
-  const names = { make_admin: "made admin", remove_admin: "removed admin", disable: "disabled", enable: "enabled" };
-  const head = el("h2", {}, "Audit log", el("span", { class: "hint" }, "every change to roles and accounts, newest first"));
+  const names = { make_admin: "made admin", remove_admin: "removed admin", disable: "disabled", enable: "enabled",
+    add_document: "added document", hide_document: "hid document", show_document: "showed document", delete_document: "deleted document", reindex: "re-indexed" };
+  const head = el("h2", {}, "Audit log", el("span", { class: "hint" }, "every change to roles, accounts and documents, newest first"));
   if (!d.items.length) return body.replaceChildren(head, el("p", { class: "empty" }, "No changes yet."));
   body.replaceChildren(head, el("table", { class: "grid" },
     el("thead", {}, el("tr", {}, el("th", {}, "When"), el("th", {}, "Who"), el("th", {}, "Did"), el("th", {}, "To"))),
@@ -184,11 +185,72 @@ async function recoverySection(body) {
       out.replaceChildren(el("div", { class: "secret-box" },
         el("b", {}, "Your recovery codes. Save them now: they are shown only once."),
         el("p", {}, "Keep them offline (printed, or in a password manager), not in your email. Each works once."),
-        el("pre", { class: "codes" }, d.codes.join("
-")),
-        el("button", { class: "adm-btn small", type: "button", onclick: () => navigator.clipboard && navigator.clipboard.writeText(d.codes.join("
-")) }, "Copy all")));
+        el("pre", { class: "codes" }, d.codes.join("\n")),
+        el("button", { class: "adm-btn small", type: "button", onclick: () => navigator.clipboard && navigator.clipboard.writeText(d.codes.join("\n")) }, "Copy all")));
     } catch (err) { msg.textContent = err.message; }
   });
   body.append(el("h2", { class: "spaced" }, "Recovery codes", el("span", { class: "hint" }, "owners only")), form, out);
+}
+
+
+// ---- documents ----------------------------------------------------------------------------------------------
+// Notices, circulars and handbooks added here are searched together with the website, so the bot can answer
+// from them straight away. Hiding a document stops the bot using it; deleting removes it for good.
+async function documentsTab() {
+  const body = $("tabBody");
+  let d; try { d = await api("/api/admin/documents"); } catch (e) { return handle(e); }
+  const title = el("input", { type: "text", maxlength: "160", required: "", placeholder: "e.g. Fee schedule Spring 2027", "aria-label": "Title" });
+  const cat = el("select", { "aria-label": "Category" }, d.categories.map(c => el("option", { value: c }, c)));
+  const valid = el("input", { type: "text", maxlength: "60", placeholder: "optional, e.g. Spring 2027", "aria-label": "Valid for" });
+  const file = el("input", { type: "file", accept: ".pdf,.docx,.txt,.md", required: "", "aria-label": "File" });
+  const msg = el("p", { class: "adm-msg", role: "status" });
+  const form = el("form", { class: "doc-form" },
+    el("h3", {}, "Upload a new document"),
+    el("label", { class: "wide" }, `1. Choose the file (PDF, Word, .txt or .md, up to ${d.max_mb} MB)`, file),
+    el("label", {}, "2. Title", title), el("label", {}, "Category", cat), el("label", {}, "Valid for", valid),
+    el("button", { class: "adm-btn", type: "submit" }, "⬆ Upload document"), msg);
+  file.addEventListener("change", () => { if (file.files[0] && !title.value) title.value = file.files[0].name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "); });
+  form.addEventListener("submit", async e => {
+    e.preventDefault(); msg.textContent = ""; const f = file.files[0]; if (!f) return;
+    if (f.size > d.max_mb * 1024 * 1024) { msg.textContent = "That file is too large."; return; }
+    const btn = form.querySelector("button"); btn.disabled = true; msg.textContent = "Reading the file…";
+    const q = new URLSearchParams({ title: title.value, category: cat.value, valid_for: valid.value, filename: f.name });
+    try {
+      const r = await fetch("/api/admin/documents?" + q, { method: "POST", credentials: "same-origin", body: f, headers: { "Content-Type": "application/octet-stream" } });
+      let j = {}; try { j = await r.json(); } catch (x) { }
+      if (!r.ok) throw Object.assign(new Error(j.detail || "Upload failed."), { status: r.status });
+      documentsTab(); loadOverview();
+    } catch (err) { if (err.status === 401) return leave(); msg.textContent = err.message; btn.disabled = false; }
+  });
+  const rows = d.items.map(x => el("tr", {},
+    el("td", {}, x.status === "active" ? el("a", { href: `/documents/${x.id}/${encodeURIComponent(x.filename)}`, target: "_blank", rel: "noopener" }, x.title) : x.title,
+      x.valid_for ? el("div", { class: "hint" }, x.valid_for) : null),
+    el("td", {}, x.category),
+    el("td", {}, el("span", { class: "badge " + (x.status === "active" ? "admin" : "off") }, x.status === "active" ? "live" : "hidden"),
+      el("div", { class: "hint" }, x.embedded ? "smart + keyword search" : (x.embed_state || "keyword search only"))),
+    el("td", { class: "when" }, x.n_chunks + (x.n_chunks === 1 ? " part" : " parts")),
+    el("td", { class: "when" }, when(x.ts), el("div", {}, x.uploaded_by || "")),
+    el("td", { class: "act" },
+      el("button", { class: "adm-btn small", type: "button", onclick: () => docStatus(x, x.status === "active") }, x.status === "active" ? "Hide" : "Show"),
+      el("button", { class: "adm-btn small danger", type: "button", onclick: () => docDelete(x) }, "Delete"))));
+  body.replaceChildren(el("h2", {}, "Documents", el("span", { class: "hint" }, "added here, searched together with the website")),
+    form,
+    d.items.length ? el("table", { class: "grid" }, el("thead", {}, el("tr", {}, ["Title", "Category", "Status", "Size", "Added", ""].map(h => el("th", {}, h)))), el("tbody", {}, rows))
+                   : el("p", { class: "empty" }, "No documents added yet."),
+    el("p", {}, el("button", { class: "adm-btn small", type: "button", onclick: reindexNow }, "Re-index now"),
+      el("span", { class: "hint" }, " rebuilds the search index and retries any document still on keyword search")),
+    el("p", { class: "adm-msg", id: "docMsg", role: "status" }));
+}
+async function docStatus(x, hide) {
+  try { await api(`/api/admin/documents/${x.id}/status`, { method: "POST", body: JSON.stringify({ hidden: hide }) }); } catch (e) { alert(e.message); }
+  documentsTab();
+}
+async function docDelete(x) {
+  if (!confirm(`Delete "${x.title}" for good? The bot will stop using it and the file is removed. This cannot be undone.`)) return;
+  try { await api(`/api/admin/documents/${x.id}`, { method: "DELETE" }); } catch (e) { alert(e.message); }
+  documentsTab(); loadOverview();
+}
+async function reindexNow() {
+  let r; try { r = await api("/api/admin/reindex", { method: "POST" }); } catch (e) { return alert(e.message); }
+  $("docMsg").textContent = "Search index rebuilt" + (r.retried ? ` and ${r.retried} document(s) are being embedded again.` : ".");
 }

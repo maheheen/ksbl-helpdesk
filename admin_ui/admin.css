@@ -61,3 +61,16 @@ table.grid{width:100%;border-collapse:collapse;font-size:14px}
 .secret{width:100%;padding:8px;margin-bottom:8px;font:13px monospace;border:1px solid var(--border);background:var(--bg);color:var(--ink)}
 .codes{font:15px/1.7 monospace;background:var(--bg);border:1px solid var(--border);padding:10px 14px;margin:0 0 10px;display:inline-block}
 .panel h2.spaced{margin-top:28px}
+
+.doc-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:end;margin-bottom:20px}
+.doc-form label{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.doc-form input,.doc-form select,.try-form input{font:inherit;padding:8px;border:1px solid var(--border);border-radius:4px;background:var(--card);color:var(--ink)}
+.doc-form .adm-msg{grid-column:1/-1;margin:0}
+.try-form{display:flex;gap:8px;margin-bottom:16px}.try-form input{flex:1}
+.try-answer,.passage{border:1px solid var(--border);border-radius:6px;padding:12px 14px;margin-bottom:10px}
+.passage summary{cursor:pointer}
+.pre{white-space:pre-wrap;margin:8px 0 0;line-height:1.5}
+.try-out h3{font-size:16px;margin:16px 0 8px}
+
+.doc-form{border:2px dashed var(--border);border-radius:8px;padding:16px;background:var(--bg,transparent)}
+.doc-form h3{grid-column:1/-1;margin:0;font-size:17px}.doc-form .wide{grid-column:1/-1}

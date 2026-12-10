@@ -31,6 +31,11 @@ CREATE TABLE IF NOT EXISTS reset_tokens(
     token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, kind TEXT NOT NULL, ts REAL, expires REAL);
 CREATE TABLE IF NOT EXISTS recovery_codes(
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, code_hash TEXT NOT NULL, ts REAL);
+CREATE TABLE IF NOT EXISTS documents(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, category TEXT NOT NULL, valid_for TEXT NOT NULL DEFAULT '',
+    filename TEXT NOT NULL, ext TEXT NOT NULL, sha256 TEXT NOT NULL, chars INTEGER, n_chunks INTEGER,
+    status TEXT NOT NULL DEFAULT 'active', embedded INTEGER NOT NULL DEFAULT 0, embed_state TEXT NOT NULL DEFAULT '',
+    uploaded_by TEXT, ts REAL);
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_recovery_user ON recovery_codes(user_id);
 CREATE INDEX IF NOT EXISTS idx_conv_user ON conversations(user_id, updated);
@@ -337,3 +342,55 @@ def delete_conversation(user_id, conv_id) -> bool:
         c.execute("DELETE FROM messages WHERE conv_id=?", (conv_id,))
         c.execute("DELETE FROM conversations WHERE id=?", (conv_id,))
     return True
+
+
+# ---- documents uploaded by admins (the files and chunks live in data/uploads/<id>/, see rag/documents.py) -------
+DOC_COLS = "id,title,category,valid_for,filename,ext,sha256,chars,n_chunks,status,embedded,embed_state,uploaded_by,ts"
+
+
+def _doc(r):
+    keys = DOC_COLS.split(",")
+    d = dict(zip(keys, r))
+    d["embedded"], d["sha256"] = bool(d["embedded"]), d["sha256"][:12]
+    return d
+
+
+def add_document(title, category, valid_for, filename, ext, sha256, chars, n_chunks, uploaded_by, embed_state) -> int:
+    with _db() as c:
+        return c.execute("INSERT INTO documents(title,category,valid_for,filename,ext,sha256,chars,n_chunks,uploaded_by,ts,embed_state)"
+                         " VALUES(?,?,?,?,?,?,?,?,?,?,?)", (title, category, valid_for, filename, ext, sha256, chars, n_chunks,
+                                                          uploaded_by, time.time(), embed_state)).lastrowid
+
+
+def list_documents(active_only=False):
+    with _db() as c:
+        rows = c.execute(f"SELECT {DOC_COLS} FROM documents" + (" WHERE status='active'" if active_only else "") +
+                         " ORDER BY id DESC").fetchall()
+    return [_doc(r) for r in rows]
+
+
+def get_document(doc_id):
+    with _db() as c:
+        r = c.execute(f"SELECT {DOC_COLS} FROM documents WHERE id=?", (doc_id,)).fetchone()
+    return _doc(r) if r else None
+
+
+def document_by_hash(sha256):
+    with _db() as c:
+        r = c.execute("SELECT id,title FROM documents WHERE sha256=?", (sha256,)).fetchone()
+    return {"id": r[0], "title": r[1]} if r else None
+
+
+def set_document_status(doc_id, status) -> bool:
+    with _db() as c:
+        return c.execute("UPDATE documents SET status=? WHERE id=?", (status, doc_id)).rowcount > 0
+
+
+def set_document_embed(doc_id, embedded: bool, state: str):
+    with _db() as c:
+        c.execute("UPDATE documents SET embedded=?, embed_state=? WHERE id=?", (int(embedded), state[:200], doc_id))
+
+
+def delete_document(doc_id) -> bool:
+    with _db() as c:
+        return c.execute("DELETE FROM documents WHERE id=?", (doc_id,)).rowcount > 0

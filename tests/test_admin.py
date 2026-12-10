@@ -257,3 +257,58 @@ def test_api_docs_are_off_by_default(client):
 def test_feedback_is_rate_limited(client):
     codes = [client.post("/api/feedback", json={"chat_id": 999999, "value": 1}).status_code for _ in range(31)]
     assert codes[-1] == 429
+
+
+# ---- documents ----------------------------------------------------------------------------------
+NOTICE = ("Notice: the Spring 2027 hostel registration closes on 14 February 2027. "
+          "Students must submit the zebrafish-form at the Student Affairs office. Late registration costs extra.").encode()
+
+
+def upload(client, name="notice.txt", data=NOTICE, title="Hostel notice", category="Official Notice"):
+    return client.post("/api/admin/documents", params={"title": title, "category": category, "filename": name, "valid_for": "Spring 2027"},
+                       content=data, headers={"content-type": "application/octet-stream"})
+
+
+def test_documents_need_admin(client):
+    assert client.get("/api/admin/documents").status_code == 401
+    student(client, "docstudent@test.pk")
+    assert client.get("/api/admin/documents").status_code == 403
+    assert upload(client).status_code == 403
+
+
+def test_document_lifecycle(client, monkeypatch):
+    from app.rag import pipeline
+    monkeypatch.setattr(pipeline, "get_retriever", pipeline.get_retriever)      # real retriever
+    as_owner(client)
+    r = upload(client)
+    assert r.status_code == 200, r.text
+    doc = r.json()
+    assert doc["n_chunks"] >= 1 and doc["status"] == "active"
+    assert upload(client).status_code == 400                                     # same file twice
+    assert upload(client, name="x.exe", data=b"MZ" + b"a" * 200).status_code == 400
+    assert upload(client, name="t.txt", data=b"tiny", title="t").status_code == 400  # no readable text
+    assert upload(client, name="n2.txt", data=NOTICE + b"2", category="Nope").status_code == 400
+    # the bot can now find it, and the public link works
+    from app.rag import pipeline as pl
+    assert any(p["id"] >= 1_000_000 for p in pl.get_retriever().retrieve("when does hostel registration close zebrafish"))
+    assert client.get(f"/documents/{doc['id']}/notice.txt").status_code == 200
+    # hide: gone from search and from the public link
+    assert client.post(f"/api/admin/documents/{doc['id']}/status", json={"hidden": True}).status_code == 200
+    assert client.get(f"/documents/{doc['id']}/notice.txt").status_code == 404
+    assert not any(p["id"] >= 1_000_000 for p in pl.get_retriever().retrieve("when does hostel registration close zebrafish"))
+    assert client.post("/api/admin/reindex").status_code == 200
+    assert client.delete(f"/api/admin/documents/{doc['id']}").status_code == 200
+    assert client.delete(f"/api/admin/documents/{doc['id']}").status_code == 404
+    actions = [a["action"] for a in client.get("/api/admin/audit").json()["items"]]
+    assert {"add_document", "hide_document", "delete_document", "reindex"} <= set(actions)
+
+
+def test_docx_and_pdf_text(client):
+    import io, zipfile
+    from app.rag import documents
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("word/document.xml", "<w:document><w:p><w:r><w:t>" + "Fee notice for BBA students &amp; MBA students. " * 4 + "</w:t></w:r></w:p></w:document>")
+    assert "BBA students & MBA" in documents.extract_text(buf.getvalue(), "docx")
+    with pytest.raises(documents.DocError):
+        documents.extract_text(b"%PDF-1.4 junk", "pdf")

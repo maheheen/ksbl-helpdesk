@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request
 
-from .config import HTTPS, MAX_BODY_BYTES, TRUSTED_PROXY_HOPS
+from .config import HTTPS, MAX_BODY_BYTES, MAX_UPLOAD_BYTES, TRUSTED_PROXY_HOPS
 
 
 def client_ip(request: Request) -> str:
@@ -98,7 +98,8 @@ def body_too_big(request: Request) -> int:
     if size is None:
         return 411 if "chunked" in request.headers.get("transfer-encoding", "").lower() else 0
     try:
-        return 413 if int(size) > MAX_BODY_BYTES else 0
+        limit = MAX_UPLOAD_BYTES if request.url.path == "/api/admin/documents" else MAX_BODY_BYTES   # admin uploads only
+        return 413 if int(size) > limit else 0
     except ValueError:
         return 400
 

@@ -8,6 +8,7 @@ Plain functions with no web code, so they are easy to test and reuse (scripts, o
 """
 import logging
 import re
+import threading
 
 from ..core.config import INDEX_DIR, LLM_READY, TOP_K
 from . import llm, prompts
@@ -21,6 +22,7 @@ CITATION = re.compile(r"\[(\d+)\]")
 DECLINED = re.compile(r"only help|could ?n[o']t find|can ?n[o']t find|unable to find|no information", re.I)
 
 _retriever: Retriever | None = None
+_lock = threading.Lock()
 
 
 class IndexMissing(RuntimeError):
@@ -35,10 +37,19 @@ def get_retriever() -> Retriever:
     """The search index, loaded once and shared by all requests."""
     global _retriever
     if _retriever is None:
-        if not index_exists():
-            raise IndexMissing("Search index not built. Run: python scripts/ingest.py")
-        _retriever = Retriever()
+        with _lock:
+            if _retriever is None:
+                if not index_exists():
+                    raise IndexMissing("Search index not built. Run: python scripts/ingest.py")
+                _retriever = Retriever()
     return _retriever
+
+
+def reset_retriever() -> None:
+    """Forget the loaded index: the next question rebuilds it, so documents added, hidden or deleted by an admin
+    are used at once (no restart needed)."""
+    global _retriever
+    _retriever = None
 
 
 def is_followup(question: str) -> bool:

@@ -155,7 +155,7 @@ body,.chat,.bubble,.chip,.composer input{transition:background-color .2s,color .
 .acct-btn{height:42px;padding:0 18px;border-radius:21px;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;
   font:400 17px MyriadPro-Cond,sans-serif;letter-spacing:.4px;cursor:pointer;white-space:nowrap;transition:.15s;display:flex;align-items:center;gap:8px}
 .acct-btn:hover{background:var(--amber);border-color:var(--amber);color:#000}
-.acct-btn .dot{width:26px;height:26px;border-radius:50%;background:var(--amber);color:#000;font:600 15px/26px MyriadPro,sans-serif;text-align:center}
+.acct-btn .dot{width:26px;height:26px;border-radius:50%;background:var(--amber);color:#000;font:600 15px/1 MyriadPro,sans-serif;display:flex;align-items:center;justify-content:center;padding-top:3px;box-sizing:border-box}
 .acct-btn:hover .dot{background:#000;color:var(--amber)}
 .acct-menu{position:absolute;right:0;top:50px;min-width:230px;background:var(--card);color:var(--ink);border:1px solid var(--border);
   border-top:3px solid var(--amber);box-shadow:0 10px 28px rgba(0,0,0,.28);z-index:40}

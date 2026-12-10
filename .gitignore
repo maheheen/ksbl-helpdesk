@@ -19,3 +19,6 @@ data/raw/
 
 # scratch evaluation outputs
 eval/results_*.md
+
+# documents uploaded through Admin > Documents (live data, not source)
+data/uploads/
